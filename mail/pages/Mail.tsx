@@ -85,11 +85,22 @@ export function Mail() {
 		setAccounts(prev => prev?.map(a => ({ ...a, folders: a.folders.map(f => (f.id === next.id ? next : f)) })) ?? prev)
 	}, [])
 
+	// messages just taken out of the list (deleted, archived, moved): a page read before the server
+	// was done (a refresh meanwhile) must not bring them back
+	const leaving = useRef(new Set<string>())
+	const takeOut = (ids: string[], done: Promise<unknown>) => {
+		ids.forEach(id => leaving.current.add(id))
+		const forget = () => ids.forEach(id => leaving.current.delete(id))
+		// done: kept out a while more (the provider catching up); failed: back at once
+		done.then(() => setTimeout(forget, 30_000), forget)
+	}
+
 	const applyPage = useCallback((page: Awaited<ReturnType<typeof fetchMessages>>, append: boolean) => {
+		const shown = page.data.filter(m => !leaving.current.has(m.id))
 		setMessages(prev => {
-			if (!append) return page.data
+			if (!append) return shown
 			const known = new Set(prev.map(m => m.id))
-			return [...prev, ...page.data.filter(m => !known.has(m.id))]
+			return [...prev, ...shown.filter(m => !known.has(m.id))]
 		})
 		setHasMore(page.hasMore)
 		setHasOlderOnServer(page.hasOlderOnServer)
@@ -198,8 +209,10 @@ export function Mail() {
 			setMessages(prev => applyAction(prev, action, new Set([id])))
 			if (action === 'unread') setSelectedId(null)
 		}
+		const done = batchMessages(action, [id])
+		if (leaves) takeOut([id], done)
 		try {
-			await batchMessages(action, [id])
+			await done
 		}
 		catch (err) {
 			setError(errorMessage(err, 'The action failed'))
@@ -220,8 +233,10 @@ export function Mail() {
 			setMessages(prev => applyAction(prev, action, idSet))
 		}
 		setChecked(prev => new Set([...prev].filter(id => !idSet.has(id) || (action !== 'archive' && action !== 'delete'))))
+		const done = batchMessages(action, ids)
+		if (action === 'archive' || action === 'delete') takeOut(ids, done)
 		try {
-			await batchMessages(action, ids)
+			await done
 		}
 		catch (err) {
 			setError(errorMessage(err, 'The action failed'))
