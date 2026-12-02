@@ -13,6 +13,7 @@ memo/          Notes and reminders (coming soon)
 music/         Your music library (coming soon)
 planner/       Calendar and agenda
 sample/        the sample hubby (restricted)
+watchlist/     What you watched and what you will
 workout/       Programs, sessions and stats
 ```
 
