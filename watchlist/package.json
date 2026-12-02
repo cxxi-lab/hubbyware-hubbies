@@ -1,0 +1,25 @@
+{
+	"name": "@cxxi-lab/hubby-watchlist",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"description": "hubby: Watchlist — What you watched and what you will",
+	"license": "MIT",
+	"scripts": {
+		"build": "hubby build",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@fortawesome/free-solid-svg-icons": "^7.2.0",
+		"@fortawesome/react-fontawesome": "^3.3.1",
+		"react": "^19.2.4"
+	},
+	"devDependencies": {
+		"@cxxi-lab/hubby-cli": "^0.16.0",
+		"@cxxi-lab/hubbyware-sdk": "^4.8.0",
+		"@cxxi-lab/hubbyware-ui": "^0.7.0",
+		"@types/react": "^19.2.14",
+		"@types/react-dom": "^19.2.3",
+		"typescript": "^5.3.3"
+	}
+}

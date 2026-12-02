@@ -1,0 +1,45 @@
+{
+  "collection": "title",
+  "version": 1,
+  "fields": {
+    "source": { "type": "enum", "values": ["anilist", "tmdb"], "required": true },
+    "sourceId": { "type": "string", "max": 64, "required": true, "description": "the work at its source: AniList, the id of its first season" },
+    "kind": { "type": "enum", "values": ["anime", "movie", "series"], "required": true },
+    "status": { "type": "enum", "values": ["planned", "watching", "completed", "paused", "dropped"], "required": true, "default": "planned" },
+    "title": { "type": "string", "max": 500, "required": true },
+    "altTitle": { "type": "string", "max": 500 },
+    "poster": { "type": "string", "max": 1000, "format": "url" },
+    "banner": { "type": "string", "max": 1000, "format": "url" },
+    "color": { "type": "string", "max": 16 },
+    "format": { "type": "string", "max": 32 },
+    "year": { "type": "int", "min": 1800, "max": 3000 },
+    "genres": { "type": "array", "maxItems": 30, "items": { "type": "string", "max": 64 } },
+    "description": { "type": "text", "max": 20000 },
+    "seasons": {
+      "type": "array",
+      "maxItems": 60,
+      "description": "a snapshot of its seasons at the source, refreshed by the hubby",
+      "items": {
+        "type": "object",
+        "fields": {
+          "id": { "type": "string", "max": 64, "required": true },
+          "title": { "type": "string", "max": 500, "required": true },
+          "format": { "type": "string", "max": 32 },
+          "status": { "type": "string", "max": 32 },
+          "episodes": { "type": "int", "min": 0, "max": 100000 },
+          "aired": { "type": "int", "min": 0, "max": 100000 },
+          "startDate": { "type": "string", "max": 10 },
+          "nextEpisode": { "type": "int", "min": 0, "max": 100000 },
+          "nextAiringAt": { "type": "datetime" }
+        }
+      }
+    },
+    "nextAiringAt": { "type": "datetime", "description": "its next episode or release, any season" },
+    "refreshedAt": { "type": "datetime" }
+  },
+  "indexes": [
+    { "fields": [["sourceId", 1]] },
+    { "fields": [["status", 1]] },
+    { "fields": [["nextAiringAt", 1]] }
+  ]
+}

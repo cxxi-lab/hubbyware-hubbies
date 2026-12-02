@@ -1,0 +1,13 @@
+{
+  "collection": "progress",
+  "version": 1,
+  "fields": {
+    "titleId": { "type": "ref", "collection": "title", "onDelete": "cascade", "required": true },
+    "season": { "type": "string", "max": 64, "required": true, "description": "the season's id at the source" },
+    "episode": { "type": "int", "min": 1, "max": 100000, "required": true },
+    "watchedAt": { "type": "datetime", "required": true }
+  },
+  "indexes": [
+    { "fields": [["titleId", 1], ["season", 1], ["episode", 1]], "unique": true }
+  ]
+}

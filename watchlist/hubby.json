@@ -1,0 +1,20 @@
+{
+	"id": "watchlist",
+	"version": "0.0.0",
+	"sdk": "^4.8.0",
+	"label": "Watchlist",
+	"description": "What you watched and what you will",
+	"icon": "tv",
+	"isolated": true,
+	"net": {
+		"apis": {
+			"anilist": {
+				"base": "https://graphql.anilist.co",
+				"rate": "30/min",
+				"idempotent": ["POST /"],
+				"cache": { "default": "6h", "max": "30d" }
+			}
+		},
+		"media": ["s4.anilist.co"]
+	}
+}
