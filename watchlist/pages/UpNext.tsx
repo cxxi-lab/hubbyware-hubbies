@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage, nav } from '@cxxi-lab/hubbyware-sdk'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck } from '@fortawesome/free-solid-svg-icons'
-import { episodeKey, nextEpisode, refreshStale, setSeen, useProgress, useTitles, type TitleDoc } from '../lib/store'
+import { episodeKey, workPath, nextEpisode, refreshStale, setSeen, useProgress, useTitles, type TitleDoc } from '../lib/store'
 import { Empty, Poster, startLabel, whenLabel } from '../components/common'
 
 /**
@@ -55,17 +55,17 @@ export function UpNext() {
 				<h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-steel-400">Continue</h2>
 				{!continuing.length && (
 					<Empty>
-						{titles.length ? 'Nothing out to watch right now.' : <>Nothing yet. <button type="button" className="text-primary-300" onClick={() => nav.navigate('/search')}>Search</button> an anime to start.</>}
+						{titles.length ? 'Nothing out to watch right now.' : <>Nothing yet. <button type="button" className="text-primary-300" onClick={() => nav.navigate('/search')}>Search</button> a film, a series or an anime to start.</>}
 					</Empty>
 				)}
 				<ul className="m-0 p-0 list-none flex flex-col gap-1">
 					{continuing.map(({ title: t, next }) => (
 						<li key={t.id} className="flex items-center gap-3 rounded-lg p-2 hover:bg-steel-800">
-							<button type="button" onClick={() => nav.navigate(`/anime/${t.sourceId}`)} className="flex flex-1 min-w-0 items-center gap-3 text-left">
+							<button type="button" onClick={() => nav.navigate(workPath(t))} className="flex flex-1 min-w-0 items-center gap-3 text-left">
 								<Poster url={t.poster} color={t.color} className="w-12 h-[4.25rem]" />
 								<span className="min-w-0">
 									<span className="block truncate text-sm text-white">{t.title}</span>
-									<span className="block text-xs text-steel-300">{t.seasons.length > 1 ? `S${next.seasonNumber} · ` : ''}Episode {next.episode}</span>
+									<span className="block text-xs text-steel-300">{t.kind === 'movie' ? 'Film' : <>{t.seasons.length > 1 ? `S${next.seasonNumber} · ` : ''}Episode {next.episode}</>}</span>
 								</span>
 							</button>
 							<button
@@ -88,14 +88,14 @@ export function UpNext() {
 				<ul className="m-0 p-0 list-none flex flex-col gap-1">
 					{upcoming.map(({ title: t, season: s }) => (
 						<li key={`${t.id}-${s.id}`}>
-							<button type="button" onClick={() => nav.navigate(`/anime/${t.sourceId}`)} className="w-full flex items-center gap-3 rounded-lg p-2 text-left hover:bg-steel-800">
+							<button type="button" onClick={() => nav.navigate(workPath(t))} className="w-full flex items-center gap-3 rounded-lg p-2 text-left hover:bg-steel-800">
 								<Poster url={t.poster} color={t.color} className="w-10 h-14" />
 								<span className="flex-1 min-w-0">
 									<span className="block truncate text-sm text-white">{t.title}</span>
 									<span className="block truncate text-xs text-steel-400">{t.seasons.length > 1 ? s.title : ''}</span>
 								</span>
 								<span className="shrink-0 text-right text-xs text-steel-200">
-									{s.nextAiringAt ? <>Ep. {s.nextEpisode}<br /><span className="text-steel-400">{whenLabel(s.nextAiringAt)}</span></> : <>Starts<br /><span className="text-steel-400">{startLabel(s.startDate)}</span></>}
+									{s.nextAiringAt ? <>{t.kind === 'movie' ? 'Out' : `Ep. ${s.nextEpisode}`}<br /><span className="text-steel-400">{whenLabel(s.nextAiringAt)}</span></> : <>{t.kind === 'movie' ? 'Out' : 'Starts'}<br /><span className="text-steel-400">{startLabel(s.startDate)}</span></>}
 								</span>
 							</button>
 						</li>

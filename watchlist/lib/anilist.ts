@@ -116,7 +116,7 @@ export function plainText(html: string | null | undefined): string {
 	return html.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#039;/g, '\'').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim()
 }
 
-const FORMATS: Record<string, string> = { TV: 'TV', TV_SHORT: 'TV short', ONA: 'ONA', OVA: 'OVA', MOVIE: 'Film', SPECIAL: 'Special', MUSIC: 'Music' }
+const FORMATS: Record<string, string> = { TV: 'TV', TV_SHORT: 'TV short', ONA: 'ONA', OVA: 'OVA', MOVIE: 'Film', SERIES: 'Series', SPECIAL: 'Special', MUSIC: 'Music' }
 export const formatLabel = (format: string | null | undefined): string => FORMATS[format ?? ''] ?? (format ?? '')
 
 const STATUSES: Record<string, string> = { RELEASING: 'Airing', FINISHED: 'Finished', NOT_YET_RELEASED: 'Not yet released', CANCELLED: 'Cancelled', HIATUS: 'On hiatus' }

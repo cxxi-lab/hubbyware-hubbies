@@ -1,7 +1,7 @@
 {
 	"id": "watchlist",
 	"version": "0.1.0",
-	"sdk": "^4.8.0",
+	"sdk": "^4.8.1",
 	"label": "Watchlist",
 	"description": "What you watched and what you will",
 	"icon": "tv",
@@ -16,12 +16,50 @@
 				],
 				"cache": {
 					"default": "6h",
-					"max": "30d"
+					"max": "30d",
+					"rules": {
+						"/": "6h"
+					}
+				}
+			},
+			"tmdb": {
+				"base": "https://api.themoviedb.org/3",
+				"headers": {
+					"Authorization": "Bearer {connection:tmdb}"
+				},
+				"rate": "40/s",
+				"cache": {
+					"default": "6h",
+					"max": "180d"
 				}
 			}
 		},
 		"media": [
-			"s4.anilist.co"
+			"s4.anilist.co",
+			"image.tmdb.org"
 		]
+	},
+	"connect": {
+		"providers": {
+			"tmdb": {
+				"label": "TMDB",
+				"flow": "approval",
+				"start": {
+					"post": "https://api.themoviedb.org/4/auth/request_token",
+					"auth": "Bearer {secret:tmdb}",
+					"read": "request_token"
+				},
+				"approve": "https://www.themoviedb.org/auth/access?request_token={request_token}",
+				"exchange": {
+					"post": "https://api.themoviedb.org/4/auth/access_token",
+					"auth": "Bearer {secret:tmdb}",
+					"body": {
+						"request_token": "{request_token}"
+					},
+					"read": "access_token",
+					"account": "account_id"
+				}
+			}
+		}
 	}
 }

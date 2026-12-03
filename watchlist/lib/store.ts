@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { collection } from '@cxxi-lab/hubbyware-sdk'
 import { airedOf, dateOf, franchise, plainText, titleOf, type AniMedia } from './anilist'
+import { tmdbMovie, tmdbSeries } from './tmdb'
 
 /**
  * The user's watchlist: its works (`title`) and the episodes seen (`progress`, one per episode:
@@ -113,6 +114,21 @@ export async function aniListWork(id: number): Promise<Omit<Title, 'status'>> {
 	return workFromAniList(await franchise(id))
 }
 
+export type Kind = Title['kind']
+
+/** A work fetched from its source: an anime by any of its seasons at AniList, a film or a series at TMDB. */
+export function fetchWork(kind: Kind, id: number): Promise<Omit<Title, 'status'>> {
+	return kind === 'anime' ? aniListWork(id) : kind === 'movie' ? tmdbMovie(id) : tmdbSeries(id)
+}
+
+/** Its page in the hubby. */
+export const workPath = (t: Pick<Title, 'kind' | 'sourceId'>): string => `/${t.kind === 'anime' ? 'anime' : t.kind === 'movie' ? 'movie' : 'tv'}/${t.sourceId}`
+
+/** The work kept for a source entry (an anime by any of its seasons). */
+export function keptFor(all: TitleDoc[] | null, kind: Kind, id: string): TitleDoc | null {
+	return all?.find(t => t.kind === kind && (t.sourceId === id || (kind === 'anime' && t.seasons.some(s => s.id === id)))) ?? null
+}
+
 // --- reading ---
 
 /** The works kept, live (each change here, in another window or on another device). */
@@ -177,7 +193,8 @@ function allSeen(title: Title, seen: Set<string>): boolean {
 
 /** Adds a work (or gives the one already kept). */
 export async function addTitle(work: Omit<Title, 'status'>, status: WatchStatus = 'planned'): Promise<TitleDoc> {
-	const existing = (await titles.findAll({ filter: { sourceId: work.sourceId } })).find(t => t.source === work.source)
+	// (a film and a series may share an id at TMDB)
+	const existing = (await titles.findAll({ filter: { sourceId: work.sourceId } })).find(t => t.source === work.source && t.kind === work.kind)
 	if (existing) return existing
 	return titles.create({ ...work, status })
 }
@@ -253,8 +270,7 @@ export function stale(title: Title, now = Date.now()): boolean {
 
 /** Its seasons fetched again from its source (a new season, new episodes out). */
 export async function refreshTitle(title: TitleDoc): Promise<void> {
-	if (title.source !== 'anilist') return
-	const work = await aniListWork(Number(title.sourceId))
+	const work = await fetchWork(title.kind, Number(title.sourceId))
 	const { sourceId: _id, source: _source, kind: _kind, ...fresh } = work
 	await titles.update(title.id, fresh)
 	await settle(title)
@@ -262,7 +278,7 @@ export async function refreshTitle(title: TitleDoc): Promise<void> {
 
 let refreshing: Promise<void> | null = null
 
-/** The stale works fetched again, one after the other (AniList's rate). */
+/** The stale works fetched again, one after the other (their sources' rates). */
 export function refreshStale(list: TitleDoc[]): Promise<void> {
 	refreshing ??= (async () => {
 		for (const t of list.filter(t => stale(t))) {

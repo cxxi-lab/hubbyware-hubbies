@@ -37,6 +37,16 @@ export const statusLabel = (s: WatchStatus): string => STATUSES.find(x => x.id =
 /** When something comes out: "today 18:00", "tomorrow", "Fri 5 Dec", "in 2027". */
 export function whenLabel(iso: string | null | undefined, now = new Date()): string {
 	if (!iso) return ''
+	// a day only (TMDB gives days): its midnight UTC
+	if (iso.endsWith('T00:00:00.000Z')) {
+		const [y, m, day] = iso.slice(0, 10).split('-').map(Number)
+		const d = new Date(y, m - 1, day)
+		const days = Math.round((d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000)
+		if (days === 0) return 'today'
+		if (days === 1) return 'tomorrow'
+		if (days > 1 && days < 7) return d.toLocaleDateString('en-GB', { weekday: 'long' })
+		return d.toLocaleDateString('en-GB', days >= 0 && days < 300 ? { weekday: 'short', day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
+	}
 	const d = new Date(iso)
 	const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000)
 	const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })

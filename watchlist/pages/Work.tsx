@@ -2,23 +2,30 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { errorMessage, useMediaUrl } from '@cxxi-lab/hubbyware-sdk'
 import { Button, ConfirmationModal } from '@cxxi-lab/hubbyware-ui'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronDown, faTrash } from '@fortawesome/free-solid-svg-icons'
+import { faCheck, faChevronDown, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { airingLabel, formatLabel } from '../lib/anilist'
+import { notConnected, TMDB_NOTICE } from '../lib/tmdb'
+import { TmdbConnect } from '../components/TmdbConnect'
 import {
-	addTitle, aniListWork, episodeKey, nextEpisode, refreshTitle, removeTitle, seenSet, seenUpTo, setSeasonSeen, setSeen, setStatus, stale,
+	addTitle, fetchWork, keptFor, type Kind, episodeKey, nextEpisode, refreshTitle, removeTitle, seenSet, seenUpTo, setSeasonSeen, setSeen, setStatus, stale,
 	useProgress, useTitles, type Season, type Title, type TitleDoc, type WatchStatus
 } from '../lib/store'
 import { Poster, startLabel, StatusPicker, whenLabel } from '../components/common'
 
+export const AnimeWork = ({ params }: { params: Record<string, string> }) => <Work kind="anime" id={Number(params.id)} />
+export const MovieWork = ({ params }: { params: Record<string, string> }) => <Work kind="movie" id={Number(params.id)} />
+export const SeriesWork = ({ params }: { params: Record<string, string> }) => <Work kind="series" id={Number(params.id)} />
+
 /**
- * A work (`/anime/:id`, by any of its seasons at AniList): what it is, its status in the watchlist,
- * its seasons and their episodes. An episode is seen by a tap; a long press marks all of them seen
- * up to it.
+ * A work (`/anime/:id` by any of its seasons at AniList, `/movie/:id` and `/tv/:id` at TMDB): what it
+ * is, its status in the watchlist, its seasons and their episodes (a film: seen or not). An episode
+ * is seen by a tap; a long press marks all of them seen up to it.
  */
-export function Work({ params }: { params: Record<string, string> }) {
-	const id = Number(params.id)
+function Work({ kind, id }: { kind: Kind, id: number }) {
 	const all = useTitles()
-	const kept = useMemo(() => all?.find(t => t.source === 'anilist' && (t.sourceId === String(id) || t.seasons.some(s => s.id === String(id)))) ?? null, [all, id])
+	const kept = useMemo(() => keptFor(all, kind, String(id)), [all, kind, id])
+	const [missing, setMissing] = useState(false)
+	const [attempt, setAttempt] = useState(0)
 	const [fetched, setFetched] = useState<Omit<Title, 'status'> | null>(null)
 	const [error, setError] = useState<string | null>(null)
 	const [busy, setBusy] = useState(false)
@@ -28,9 +35,14 @@ export function Work({ params }: { params: Record<string, string> }) {
 	useEffect(() => {
 		if (all === null || kept) return
 		let live = true
-		aniListWork(id).then(w => { if (live) setFetched(w) }, err => { if (live) setError(errorMessage(err)) })
+		setMissing(false)
+		fetchWork(kind, id).then(w => { if (live) setFetched(w) }, err => {
+			if (!live) return
+			if (notConnected(err)) setMissing(true)
+			else setError(errorMessage(err))
+		})
 		return () => { live = false }
-	}, [id, all === null, !!kept])
+	}, [kind, id, all === null, !!kept, attempt])
 	useEffect(() => {
 		if (!kept || refreshed.current || !stale(kept)) return
 		refreshed.current = true
@@ -51,6 +63,7 @@ export function Work({ params }: { params: Record<string, string> }) {
 	/** kept first (a tap on an episode of a work not kept yet adds it, as watching) */
 	const ensure = async (status: WatchStatus): Promise<TitleDoc> => kept ?? addTitle(fetched!, status)
 
+	if (missing && !work) return <div className="p-3 sm:p-5 max-w-3xl mx-auto w-full"><TmdbConnect onConnected={() => setAttempt(a => a + 1)} /></div>
 	if (error && !work) return <p className="p-6 text-sm text-red-300">{error}</p>
 	// (its episodes seen first: the season to open is the next one's)
 	if (!work || (kept && progress === null)) return <p className="p-6 text-sm text-steel-400">Loading…</p>
@@ -67,12 +80,12 @@ export function Work({ params }: { params: Record<string, string> }) {
 					{!kept && <p className="m-0 text-[11px] text-steel-500">Tap a status to add it.</p>}
 				</section>
 
-				{((kept && next) || work.nextAiringAt) && (
+				{work.kind !== 'movie' && ((kept && next) || work.nextAiringAt) && (
 					<section className="flex flex-col gap-1 rounded-lg bg-steel-900 border border-steel-700 p-3 text-sm">
 						{kept && next && <span className="text-white">Next: season {next.seasonNumber}, episode {next.episode}</span>}
 						{work.seasons.filter(s => s.nextAiringAt || s.status === 'NOT_YET_RELEASED').slice(0, 2).map(s => (
 							<span key={s.id} className="text-steel-300 text-xs">
-								{s.nextAiringAt ? `Episode ${s.nextEpisode} ${whenLabel(s.nextAiringAt)}` : `Starts ${startLabel(s.startDate)}`}
+								{s.nextAiringAt ? `Episode ${s.nextEpisode} ${whenLabel(s.nextAiringAt)}` : `${work.kind === 'movie' ? 'Out' : 'Starts'} ${startLabel(s.startDate)}`}
 								{work.seasons.length > 1 ? ` · ${s.title}` : ''}
 							</span>
 						))}
@@ -81,7 +94,16 @@ export function Work({ params }: { params: Record<string, string> }) {
 
 				{error && <p className="m-0 text-sm text-red-300">{error}</p>}
 
-				<section className="flex flex-col gap-2">
+				{work.kind === 'movie' && work.seasons[0] && (
+					<MovieSeen
+						season={work.seasons[0]}
+						seen={seen.has(episodeKey(work.seasons[0].id, 1))}
+						busy={busy}
+						onToggle={on => run(async () => { const t = await ensure('watching'); await setSeen(t, work.seasons[0].id, 1, on) })}
+					/>
+				)}
+
+				{work.kind !== 'movie' && <section className="flex flex-col gap-2">
 					{work.seasons.map((s, i) => (
 						<SeasonRow
 							key={s.id}
@@ -96,7 +118,7 @@ export function Work({ params }: { params: Record<string, string> }) {
 							onAll={on => run(async () => { const t = await ensure('watching'); await setSeasonSeen(t, s, on) })}
 						/>
 					))}
-				</section>
+				</section>}
 
 				{work.description && <Description text={work.description} />}
 				{!!work.genres?.length && (
@@ -105,7 +127,7 @@ export function Work({ params }: { params: Record<string, string> }) {
 					</div>
 				)}
 				{kept && <Remove title={kept} />}
-				<p className="m-0 text-[11px] text-steel-500">From AniList.</p>
+				<p className="m-0 text-[11px] text-steel-500">{work.source === 'tmdb' ? `From TMDB. ${TMDB_NOTICE}` : 'From AniList.'}</p>
 			</div>
 		</div>
 	)
@@ -114,10 +136,13 @@ export function Work({ params }: { params: Record<string, string> }) {
 function Header({ work }: { work: Omit<Title, 'status'> }) {
 	const banner = useMediaUrl(work.banner ?? null)
 	const last = work.seasons[work.seasons.length - 1]
-	const state = work.seasons.some(s => s.status === 'RELEASING') ? 'Airing'
+	const state = work.kind === 'movie' ? (last?.status === 'NOT_YET_RELEASED' ? `Out ${startLabel(last.startDate)}` : '')
+		: work.seasons.some(s => s.status === 'RELEASING') ? 'Airing'
 		: work.seasons.length > 1 && last?.status === 'NOT_YET_RELEASED' ? 'New season announced'
+		// (TMDB: a series whose seasons are all out may still come back: said only when announced)
+		: work.source === 'tmdb' ? ''
 		: airingLabel(last?.status)
-	const meta = [formatLabel(work.format), work.year, work.seasons.length > 1 ? `${work.seasons.length} seasons` : (last?.episodes ? `${last.episodes} episodes` : null), state].filter(Boolean).join(' · ')
+	const meta = [work.kind === 'anime' ? 'Anime' : null, formatLabel(work.format), work.year, work.kind === 'movie' ? null : work.seasons.length > 1 ? `${work.seasons.length} seasons` : (last?.episodes ? `${last.episodes} episodes` : null), state].filter(Boolean).join(' · ')
 	return (
 		<header className="relative mb-4">
 			<div className="h-28 sm:h-40 w-full overflow-hidden bg-steel-900" style={work.color ? { backgroundColor: work.color } : undefined}>
@@ -230,5 +255,20 @@ function Remove({ title }: { title: TitleDoc }) {
 				</ConfirmationModal>
 			)}
 		</>
+	)
+}
+
+function MovieSeen({ season, seen, busy, onToggle }: { season: Season, seen: boolean, busy: boolean, onToggle: (seen: boolean) => void }) {
+	// (not out yet: its date is in the header)
+	if (season.aired < 1) return null
+	return (
+		<button
+			type="button"
+			disabled={busy}
+			onClick={() => onToggle(!seen)}
+			className={`self-start flex items-center gap-2 h-10 px-4 rounded-full text-sm transition-colors disabled:opacity-50 ${seen ? 'bg-primary-500 text-white' : 'border border-steel-600 text-steel-200 hover:border-primary-500'}`}
+		>
+			<FontAwesomeIcon icon={faCheck} /> {seen ? 'Seen' : 'Mark as seen'}
+		</button>
 	)
 }
