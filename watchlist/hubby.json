@@ -1,6 +1,6 @@
 {
 	"id": "watchlist",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"sdk": "^4.8.1",
 	"label": "Watchlist",
 	"description": "What you watched and what you will",
