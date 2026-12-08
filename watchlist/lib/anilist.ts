@@ -22,7 +22,7 @@ export interface AniMedia {
 	description?: string | null
 	genres?: string[]
 	nextAiringEpisode: { episode: number, airingAt: number } | null
-	relations?: { edges: Array<{ relationType: string, node: { id: number, type: string, format: string | null } }> }
+	relations?: { edges: Array<{ relationType: string, node: { id: number, type: string, format: string | null, episodes?: number | null } }> }
 }
 
 /** Formats that are seasons of a series (grouped); the others are works of their own. */
@@ -55,7 +55,7 @@ const MEDIA = `query ($id: Int) {
 		id title { romaji english native } format status episodes seasonYear
 		startDate { year month day } coverImage { large extraLarge color } bannerImage
 		description(asHtml: false) genres nextAiringEpisode { episode airingAt }
-		relations { edges { relationType(version: 2) node { id type format } } }
+		relations { edges { relationType(version: 2) node { id type format episodes } } }
 	}
 }`
 
@@ -66,7 +66,8 @@ export async function anime(id: number): Promise<AniMedia> {
 const isSeries = (format: string | null | undefined) => SERIES_FORMATS.includes(format ?? '')
 
 function related(m: AniMedia, relation: 'PREQUEL' | 'SEQUEL', skip: Set<number>): number | null {
-	const edge = m.relations?.edges.find(e => e.relationType === relation && e.node.type === 'ANIME' && isSeries(e.node.format) && !skip.has(e.node.id))
+	// a one-shot (one episode, like One Piece's MONSTERS, its "prequel") is not a season
+	const edge = m.relations?.edges.find(e => e.relationType === relation && e.node.type === 'ANIME' && isSeries(e.node.format) && e.node.episodes !== 1 && !skip.has(e.node.id))
 	return edge?.node.id ?? null
 }
 
